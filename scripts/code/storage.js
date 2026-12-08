@@ -1,6 +1,5 @@
 const CUENTAS_NOMBRE = "Cuentas";
 const USUARIOS_NOMBRES = "Sugerencias";
-const URLBASE_ = "https://nahue-prg.github.io/SplitOrDie.github.io/";
 
 const Storage_agregarElemento = (nuevoElemento) => {
     let array = Storage_obtenerItem(CUENTAS_NOMBRE);
@@ -109,7 +108,7 @@ const Storage_modificarCuenta = (nombre, fecha) => {
         return
     };
     let cuentaCodificada = codificarDatos(cuenta);
-    const enlace = `${URLBASE_ + "?data=" + cuentaCodificada}`;
-    window.location.href = enlace;
+    const enlace = new URL("../index.html", window.location.href);
+    window.location.href = enlace.href + "?data=" + cuentaCodificada;
 }
 //#endregion
