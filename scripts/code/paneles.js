@@ -11,12 +11,13 @@ const SplitPanel = (() => {
     n.type = "button";
     return n;
   }
+  let nextPanelId = 0;
   function open({ label, title, content, actions = [], kind = "", controls = true }) {
     const panel = el("dialog", undefined, "sp-sheet " + kind);
     const header = el("header", undefined, "sp-sheet-header");
     const titleStack = el("div");
     const heading = el("h2", title);
-    heading.id = "sp-dialog-title";
+    heading.id = "sp-dialog-title-" + (++nextPanelId);
     heading.tabIndex = -1;
     panel.setAttribute("aria-labelledby", heading.id);
     titleStack.append(el("p", label, "sp-eyebrow"), heading);
