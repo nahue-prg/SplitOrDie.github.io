@@ -32,110 +32,182 @@ const SplitParticipant = (() => {
     return { wrapper, input };
   }
 
+  function expenseDialog(initial, onSave) {
+    const form = el("form", undefined, "sp-expense-form");
+    form.id = "sp-expense-form";
+    form.noValidate = true;
+    const desc = inputField("Descripción", initial?.id, {
+      placeholder: "Ej. Pizza", maxLength: 140, multiline: true
+    });
+    const amount = inputField("Importe ($)", initial?.precio != null
+      ? String(initial.precio).replace(".", ",") : "", {
+      placeholder: "0,00", inputMode: "decimal", maxLength: 22
+    });
+    const message = el("p", "", "sp-error");
+    message.setAttribute("role", "alert");
+    form.append(desc.wrapper, amount.wrapper, message);
+    const cancel = button("Cancelar", "sp-button sp-button-secondary");
+    const save = button(initial ? "Guardar cambios" : "Guardar gasto", "sp-button sp-button-primary");
+    save.type = "submit";
+    save.setAttribute("form", form.id);
+    const panel = open({
+      label: "GASTOS DEL PARTICIPANTE", title: initial ? "Editar gasto" : "Nuevo gasto",
+      content: form, actions: [cancel, save], kind: "sp-child-sheet"
+    });
+    cancel.addEventListener("click", () => panel.close());
+    form.addEventListener("input", event => {
+      event.target.removeAttribute("aria-invalid");
+      message.textContent = "";
+    });
+    function invalid(input, text) {
+      input.setAttribute("aria-invalid", "true");
+      message.textContent = text;
+      input.focus();
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const id = desc.input.value.trim();
+      const precio = parseAmount(amount.input.value);
+      if (!id) return invalid(desc.input, "Escribí una descripción para este gasto.");
+      if (precio === null) return invalid(amount.input, "Ingresá un importe válido. Por ejemplo: 1250,50.");
+      onSave({ id, precio });
+      panel.close();
+    });
+  }
+
+  function chooseSaved(onPick) {
+    const content = el("div", undefined, "sp-picked-names");
+    const search = inputField("Buscar por nombre", "", { placeholder: "Ej. Lucía" });
+    search.input.type = "search";
+    const list = el("ul", undefined, "sp-suggestion-list");
+    content.append(search.wrapper, list);
+    const close = button("Cancelar", "sp-button sp-button-secondary");
+    const panel = open({
+      label: "PARTICIPANTES GUARDADOS", title: "Elegir participante",
+      content, actions: [close], kind: "sp-child-sheet sp-picker-sheet"
+    });
+    function showNames() {
+      const saved = Storage_buscarUsuarios();
+      search.wrapper.hidden = saved.length <= 6 && !search.input.value;
+      const term = search.input.value.trim().toLocaleLowerCase("es");
+      const filtered = saved.filter(name => name.toLocaleLowerCase("es").includes(term));
+      list.replaceChildren();
+      if (!filtered.length) {
+        list.append(el("li", saved.length ? "No hay coincidencias." : "Todavía no hay participantes guardados.", "sp-picker-empty"));
+        return;
+      }
+      filtered.forEach(name => {
+        const item = el("li");
+        const pick = button(name, "sp-suggestion-pick");
+        pick.addEventListener("click", () => {
+          onPick(name);
+          panel.close();
+        });
+        const remove = button("×", "sp-icon-button");
+        remove.setAttribute("aria-label", "Quitar de guardados: " + name);
+        remove.addEventListener("click", () => {
+          const confirm = button("Confirmar", "sp-button sp-text-danger");
+          const undo = button("Volver", "sp-button sp-button-secondary");
+          confirm.addEventListener("click", () => {
+            Storage_eliminarUsuario(name);
+            showNames();
+            panel.querySelector(".sp-suggestion-pick, .sp-sheet-footer button")?.focus();
+          });
+          undo.addEventListener("click", () => {
+            item.replaceChildren(pick, remove);
+            remove.focus();
+          });
+          item.replaceChildren(el("span", "¿Quitar a " + name + " de guardados?"), confirm, undo);
+          confirm.focus();
+        });
+        item.append(pick, remove);
+        list.append(item);
+      });
+    }
+    close.addEventListener("click", () => panel.close());
+    search.input.addEventListener("input", showNames);
+    showNames();
+  }
+
   function edit(initial, onSave) {
     const form = el("form", undefined, "sp-participant-form");
     form.id = "sp-participant-form";
     form.noValidate = true;
     const person = inputField("Nombre del participante", initial?.name, { placeholder: "Ej. Lucía", maxLength: 90 });
     person.input.name = "participant";
-    const names = el("details", undefined, "sp-suggestions");
-    const namesLabel = el("summary", "Elegir de guardados");
-    const namesList = el("ul", undefined, "sp-suggestion-list");
-    names.append(namesLabel, namesList);
-    function showNames() {
-      const saved = Storage_buscarUsuarios();
-      names.hidden = !saved.length;
-      namesList.replaceChildren();
-      saved.forEach((name) => {
-        const item = el("li");
-        const pick = button(name, "sp-suggestion-pick");
-        pick.addEventListener("click", () => {
-          person.input.value = name;
-          names.open = false;
-          person.input.removeAttribute("aria-invalid");
-          message.textContent = "";
-        });
-        const remove = button("×", "sp-icon-button");
-        remove.setAttribute("aria-label", "Quitar de guardados: " + name);
-        remove.addEventListener("click", () => {
-          const confirm = button("Confirmar", "sp-button sp-text-danger");
-          const undo = button("Cancelar", "sp-button sp-button-secondary");
-          confirm.addEventListener("click", () => {
-            Storage_eliminarUsuario(name);
-            showNames();
-            if (names.hidden) person.input.focus(); else namesLabel.focus();
-          });
-          undo.addEventListener("click", () => { item.replaceChildren(pick, remove); remove.focus(); });
-          item.replaceChildren(el("span", "¿Quitar a " + name + "?"), confirm, undo);
-          confirm.focus();
-        });
-        item.append(pick, remove);
-        namesList.append(item);
-      });
-    }
-
+    const choose = button("Elegir de guardados", "sp-button sp-button-outline sp-picker-trigger");
+    choose.addEventListener("click", () => chooseSaved(name => {
+      person.input.value = name;
+      person.input.removeAttribute("aria-invalid");
+      message.textContent = "";
+    }));
     const section = el("section", undefined, "sp-expenses");
     const sectionHead = el("div", undefined, "sp-expense-heading");
     const caption = el("span", "Opcional", "sp-muted");
-    const rows = el("div", undefined, "sp-expense-rows");
+    const rows = el("ul", undefined, "sp-expense-rows");
     const empty = el("p", "Podés agregar un participante aunque no haya pagado nada.", "sp-expense-empty");
     const add = button("+ Agregar gasto", "sp-button sp-button-outline");
     const message = el("p", "", "sp-error");
     message.setAttribute("role", "alert");
     sectionHead.append(el("h3", "Gastos"), caption);
     section.append(sectionHead, empty, rows, add);
-    form.append(person.wrapper, names, section, message);
+    form.append(person.wrapper, choose, section, message);
 
-    const expenses = [];
-    function refreshRows() {
+    const expenses = (initial?.gas || []).map(expense => ({ ...expense }));
+    function renderRows() {
       empty.hidden = expenses.length > 0;
-      expenses.forEach((item, index) => {
-        item.heading.textContent = "Gasto " + (index + 1);
-        item.remove.setAttribute("aria-label", "Quitar gasto " + (index + 1));
+      rows.replaceChildren();
+      expenses.forEach((expense, index) => {
+        const row = el("li", undefined, "sp-expense-row");
+        const rowHead = el("div", undefined, "sp-expense-row-head");
+        const heading = el("span", "Gasto " + (index + 1), "sp-expense-index");
+        const actions = el("div", undefined, "sp-expense-actions");
+        const update = button("Editar", "sp-row-edit");
+        const remove = button("Quitar", "sp-row-remove");
+        update.setAttribute("aria-label", "Editar gasto " + (index + 1));
+        remove.setAttribute("aria-label", "Quitar gasto " + (index + 1));
+        update.addEventListener("click", () => expenseDialog(expense, next => {
+          expenses[index] = next;
+          renderRows();
+          refocus(index);
+        }));
+        remove.addEventListener("click", () => {
+          expenses.splice(index, 1);
+          renderRows();
+          refocus(index);
+        });
+        actions.append(update, remove);
+        rowHead.append(heading, actions);
+        const data = el("div", undefined, "sp-expense-saved");
+        data.append(el("span", expense.id), el("strong", money(expense.precio)));
+        row.append(rowHead, data);
+        rows.append(row);
       });
     }
-    function addRow(value, focus) {
-      const row = el("div", undefined, "sp-expense-row");
-      const heading = el("span", undefined, "sp-expense-index");
-      const desc = inputField("Descripción", value?.id, { placeholder: "Ej. Pizza", maxLength: 140, multiline: true });
-      const amt = inputField("Importe ($)", value?.precio != null ? String(value.precio).replace(".", ",") : "", {
-        placeholder: "0,00", inputMode: "decimal", maxLength: 22
-      });
-      const remove = button("Quitar", "sp-row-remove");
-      const fieldGroup = el("div", undefined, "sp-expense-fields");
-      const rowHead = el("div", undefined, "sp-expense-row-head");
-      rowHead.append(heading, remove);
-      fieldGroup.append(desc.wrapper, amt.wrapper);
-      row.append(rowHead, fieldGroup);
-      const item = { row, heading, desc: desc.input, amount: amt.input, remove };
-      remove.addEventListener("click", () => {
-        const i = expenses.indexOf(item);
-        expenses.splice(i, 1);
-        row.remove();
-        refreshRows();
-        (expenses[i]?.desc || expenses[i-1]?.desc || add).focus();
-      });
-      expenses.push(item);
-      rows.append(row);
-      refreshRows();
-      if (focus) desc.input.focus();
+    function refocus(index) {
+      requestAnimationFrame(() => (rows.children[index]?.querySelector(".sp-row-edit")
+        || rows.lastElementChild?.querySelector(".sp-row-edit") || add).focus({ preventScroll: true }));
     }
-    add.addEventListener("click", () => addRow(null, true));
-    (initial?.gas || []).forEach(expense => addRow(expense, false));
-    refreshRows();
-    showNames();
+    add.addEventListener("click", () => expenseDialog(null, expense => {
+      expenses.push(expense);
+      renderRows();
+      requestAnimationFrame(() => add.focus({ preventScroll: true }));
+    }));
+    renderRows();
 
     const cancel = button("Cancelar", "sp-button sp-button-secondary");
     const save = button(initial ? "Guardar cambios" : "Agregar participante", "sp-button sp-button-primary");
     save.type = "submit";
     save.setAttribute("form", form.id);
-    const panel = open({ label: "TU CUENTA", title: initial ? "Editar participante" : "Nuevo participante",
-      content: form, actions: [cancel, save], kind: "sp-editor-sheet" });
+    const panel = open({
+      label: "TU CUENTA", title: initial ? "Editar participante" : "Nuevo participante",
+      content: form, actions: [cancel, save], kind: "sp-editor-sheet"
+    });
     cancel.addEventListener("click", () => panel.close());
-    function invalid(input, text) {
-      input.setAttribute("aria-invalid", "true");
+    function invalid(text) {
+      person.input.setAttribute("aria-invalid", "true");
       message.textContent = text;
-      input.focus();
+      person.input.focus();
     }
     form.addEventListener("input", event => {
       event.target.removeAttribute("aria-invalid");
@@ -144,18 +216,8 @@ const SplitParticipant = (() => {
     form.addEventListener("submit", event => {
       event.preventDefault();
       const name = person.input.value.trim();
-      if (!name) return invalid(person.input, "Escribí o elegí un nombre.");
-      const gas = [];
-      for (const row of expenses) {
-        const name = row.desc.value.trim();
-        const amount = row.amount.value.trim();
-        if (!name && !amount) continue;
-        if (!name) return invalid(row.desc, "Escribí una descripción para este gasto.");
-        const parsed = parseAmount(amount);
-        if (parsed === null) return invalid(row.amount, "Ingresá un importe válido. Por ejemplo: 1250,50.");
-        gas.push({ id: name, precio: parsed });
-      }
-      if (onSave({ name, gas }) === false) return invalid(person.input, "Ya hay un participante con ese nombre.");
+      if (!name) return invalid("Escribí o elegí un nombre.");
+      if (onSave({ name, gas: expenses }) === false) return invalid("Ya hay un participante con ese nombre.");
       Storage_agregarUsuario(name);
       panel.close();
     });
