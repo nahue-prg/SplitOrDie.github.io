@@ -8,11 +8,12 @@
   <link rel="stylesheet" href="./css/alertify/alertify.min.css" />
   <link rel="stylesheet" href="./css/alertify/themes/default.min.css" />
   <link rel="stylesheet" type="text/css" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/responsive-reports.css" />
 </head>
 <body>
   <header class="main-header">
-    <label for="btn-nav" class="btn-nav"><i class="fas fa-bars"></i></label>
-    <input type="checkbox" id="btn-nav">
+    <label for="btn-nav" class="btn-nav" aria-hidden="true">☰</label>
+    <input type="checkbox" id="btn-nav" aria-label="Menú de navegación">
     <div id="logo">
       <i class="fa-solid fa-sack-dollar"></i>
       <label>Split Or Die</label>
@@ -24,7 +25,7 @@
             <i class="fa-solid fa-house-chimney"></i>
           </a></li>
         <li><a href="./pages/gestion.html">
-            Cuentas guardados
+            Cuentas guardadas
             <i class="fa-regular fa-floppy-disk"></i>
           </a></li>
         <li>
@@ -40,10 +41,10 @@
   </section>
   <section class="info-cuenta">
     <div>
-      <label>Nombre: </label><input maxlength="25" type="text" title="Ingrese un nombre para la division de gastos." id="cuenta-nombre"placeholder="Nombre de cuenta..">
+      <label for="cuenta-nombre">Nombre:</label><input maxlength="25" type="text" title="Ingrese un nombre para la division de gastos." id="cuenta-nombre" placeholder="Nombre de cuenta..">
     </div>
     <div>
-      <label>Fecha: </label><input type="date" title="Ingrese una fecha de referencia." id="cuenta-fecha">
+      <label for="cuenta-fecha">Fecha:</label><input type="date" title="Ingrese una fecha de referencia." id="cuenta-fecha">
     </div>
   </section>
   <section class="container-button">
@@ -73,8 +74,8 @@
   <section id="container-participantes">
   </section>
   <div class="float-button-container ">
-    <button class="button-wsp shadow" onclick="compartirPorWhatsapp()">
-      <i class="fa-brands fa-whatsapp " style="width:25px"></i>
+    <button class="button-wsp shadow" aria-label="Compartir por WhatsApp" onclick="compartirPorWhatsapp()">
+      <span aria-hidden="true">↗</span>
     </button>
   </div>
   <script src="./scripts/code/alertifyjs/alertify.min.js"></script>
@@ -83,6 +84,8 @@
   <script src="https://kit.fontawesome.com/fdea26cb37.js" crossorigin="anonymous"></script>
   <script src="./scripts/code/funcionesComunes.js"></script>
   <script src="./scripts/code/storage.js"></script>
+  <script src="./scripts/vendor/jspdf-4.2.1.umd.min.js"></script>
+  <script src="./scripts/code/reportes.js"></script>
   <script src="./scripts/models/Acordion.js"></script>
   <script src="app.js"></script>
 </body>

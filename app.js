@@ -358,67 +358,12 @@ const calculate = (participantes) => {
     return;
   }
 
-  const contenedor = document.createElement("div");
-  contenedor.classList.add("container-detail");
-
-  //Calcular total por participante y monto a pagar o recibir por cada uno
-  let distribucion = calculatePayments(participantes);
-  let acordion = generarDetalle(distribucion, participantesCargados);
-  let descripciones = generarDescripciones(distribucion);
-
-  contenedor.appendChild(descripciones);
-
-  //Boton para abrir o cerrar detalle de la cuenta
-  const button = document.createElement("button");
-  button.classList.add("button");
-  button.classList.add("blue");
-  button.innerHTML = "Desplegar detalle <i class='fa-solid fa-list'></i>";
-  button.addEventListener("click", () => mostrarDetalle());
-  contenedor.appendChild(button);
-
-  const script = document.createElement("script");
-  script.src = "scripts/code/accordion.js";
-  acordion.appendChild(script);
-  contenedor.appendChild(acordion);
-
-  //se agrega total gastado y monto gastado promedio 2022-12-31
-  let contenedorTotal = document.createElement("ul");
-  let totalGastado = participantes.reduce(
-    (totalParticipante, participante) =>
-      parseFloat(
-        totalParticipante +
-          participante.gas.reduce(
-            (totalGastos, gasto) => parseFloat(totalGastos + gasto.precio),
-            0
-          )
-      ),
-    0
-  );
-  let totalPorParticipante = parseFloat(
-    totalGastado / parseFloat(participantes.length)
-  );
-  contenedorTotal.id = "contenedor-totales";
-  contenedorTotal.innerHTML = `
-    <li>
-      <label class="guion descripcion"></label> Total gastado: $${Math.round(
-        totalGastado,
-        2
-      )}.
-    </li>
-    <li>
-      <label class="guion descripcion"></label> Total por participante: $${Math.round(
-        totalPorParticipante,
-        2
-      )}.
-    </li>
-  `;
-
-  contenedor.appendChild(contenedorTotal);
-  //termina agregado 2022-12-31
-
-  alertGrande("Resultado", contenedor);
-  //Establecerlo con desfasaje temporal de 300 milisegundos debido a que el script para el acordion los cierra automaticamente..
-  setTimeout(() => mostrarDetalle(), 600);
+  const report = SplitReports.safeBuild([{
+    name: document.querySelector("#cuenta-nombre").value,
+    date: document.querySelector("#cuenta-fecha").value,
+    participantes
+  }], false);
+  if (report) SplitReports.show(report);
 };
 
 //cargar codigo con participantes y gastos (el codigo es un json codificado)

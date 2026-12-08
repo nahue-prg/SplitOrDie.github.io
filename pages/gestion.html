@@ -8,11 +8,12 @@
   <link rel="stylesheet" href="../css/alertify/alertify.min.css" />
   <link rel="stylesheet" href="../css/alertify/themes/default.min.css" />
   <link rel="stylesheet" type="text/css" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/responsive-reports.css" />
 </head>
 <body>
   <header class="main-header">
-    <label for="btn-nav" class="btn-nav"><i class="fas fa-bars"></i></label>
-    <input type="checkbox" id="btn-nav">
+    <label for="btn-nav" class="btn-nav" aria-hidden="true">☰</label>
+    <input type="checkbox" id="btn-nav" aria-label="Menú de navegación">
     <div id="logo">
       <i class="fa-solid fa-sack-dollar"></i>
       <label>Split Or Die</label>
@@ -24,7 +25,7 @@
             <i class="fa-solid fa-house-chimney"></i>
           </a></li>
         <li><a href="#">
-            Cuentas guardados
+            Cuentas guardadas
             <i class="fa-regular fa-floppy-disk"></i>
           </a></li>
         <li>
@@ -35,15 +36,17 @@
       </ul>
     </nav>
   </header>
-  <h1 style='margin-top:30px;margin-bottom:30px;font-weight:700;font-size:1.5rem;text-align:start;width:100%;padding-left:2rem;'>Gestión de cuentas <i
-      class='fa-solid fa-list-check'></i></h1>
-  <section id="gestion-cuentas">
-  </section>
+  <main class="saved-page">
+    <h1>Cuentas guardadas</h1>
+    <section id="gestion-cuentas" aria-label="Listado de cuentas guardadas"></section>
+  </main>
   <script src="../scripts/code/alertifyjs/alertify.min.js"></script>
   <script src="../scripts/models/Participante.js"></script>
   <script src="../scripts/models/GastosCompartidos.js"></script>
   <script src="../scripts/code/funcionesComunes.js"></script>
   <script src="../scripts/code/storage.js"></script>
+  <script src="../scripts/vendor/jspdf-4.2.1.umd.min.js"></script>
+  <script src="../scripts/code/reportes.js"></script>
   <script src="../scripts/code/gestion.js"></script>
   <script src="https://kit.fontawesome.com/fdea26cb37.js" crossorigin="anonymous"></script>
   <script src="../app.js"></script>
