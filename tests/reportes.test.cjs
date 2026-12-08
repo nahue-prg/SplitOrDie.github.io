@@ -4,7 +4,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 const jspdf = require("../scripts/vendor/jspdf-4.2.1.umd.min.js");
 const source = fs.readFileSync(path.join(__dirname, "../scripts/code/reportes.js"), "utf8");
-const reports = vm.runInNewContext(source + "\nSplitReports", { window: { jspdf } });
+const fonts = fs.readFileSync(path.join(__dirname, "../scripts/vendor/split-report-fonts.js"), "utf8");
+const reports = vm.runInNewContext(fonts + source + "\nSplitReports", { window: { jspdf } });
 const plain = value => JSON.parse(JSON.stringify(value));
 const person = (name, ...gas) => ({ name, gas: gas.map(([id, precio]) => ({ id, precio })) });
 const account = (name, ...participantes) => ({ name, date:"2026-12-08", participantes });
@@ -33,6 +34,7 @@ const long = account("Cuenta extensa", person("José",
 const doc = reports.makePdf(reports.build([long]));
 assert(doc.getNumberOfPages() > 1);
 assert.match(doc.output(), /^%PDF-/);
+assert.match(doc.output(), /SplitReportSans/);
 if (process.env.SPLIT_PDF_TEST_DIR) {
   for (const [file, report] of [["individual",single],["total",combined],["extensa",reports.build([long])]]) {
     fs.writeFileSync(path.join(process.env.SPLIT_PDF_TEST_DIR, file + ".pdf"), Buffer.from(reports.makePdf(report).output("arraybuffer")));
