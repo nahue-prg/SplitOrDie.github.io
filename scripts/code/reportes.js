@@ -89,138 +89,303 @@ const SplitReports = (() => {
     };
   }
 
-  const transferText = p => p.from + " paga " + money(p.cents) + " a " + p.to + ".";
-  const balanceText = cents => cents ? (cents < 0 ? "Recibe " : "Paga ") + money(Math.abs(cents)) : "Saldado";
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
     if (className) node.className = className;
     return node;
   };
-  function list(items, emptyText) {
-    const ul = element("ul", undefined, "split-report-list");
-    (items.length ? items : [emptyText]).forEach(item => ul.append(element("li", item)));
-    return ul;
+  const balanceLabel = cents => cents < 0 ? "Recibe" : cents > 0 ? "Paga" : "Saldado";
+  const balanceClass = cents => cents < 0 ? "sp-credit" : cents > 0 ? "sp-debit" : "sp-zero";
+  function balancePill(cents) {
+    const p = element("span", balanceLabel(cents), "sp-balance " + balanceClass(cents));
+    if (cents) p.append(element("b", money(Math.abs(cents))));
+    return p;
   }
-  function renderAccount(entry, heading) {
-    const section = element("section", undefined, "split-report-account");
-    if (heading) section.append(element("h3", entry.name));
-    if (entry.date) section.append(element("p", "Fecha: " + entry.date));
-    section.append(element("p", "Total gastado: " + money(entry.total), "split-report-total"));
-    section.append(element("p", "Promedio por participante: " + money(entry.average)));
-    section.append(element("h4", "Pasos para saldar la cuenta"));
-    section.append(list(entry.payments.map(transferText), "No hay transferencias pendientes."));
-    section.append(element("h4", "Detalle por participante"));
-    entry.people.forEach(p => {
-      const details = element("details");
-      details.append(element("summary", p.name + " · " + balanceText(p.balance)));
-      details.append(element("p", "Pagó: " + money(p.paid)));
-      details.append(list(p.expenses.map(e => e.name + " · " + money(e.cents)), "Sin gastos."));
-      section.append(details);
-    });
+  function transferSection(payments, title = "Quién le paga a quién") {
+    const section = element("section", undefined, "sp-result-section");
+    section.append(element("h3", title));
+    if (!payments.length) {
+      section.append(element("p", "No hay transferencias pendientes.", "sp-settled"));
+      return section;
+    }
+    const list = element("ul", undefined, "sp-transfer-list");
+    for (const transfer of payments) {
+      const row = element("li", undefined, "sp-transfer");
+      const names = element("div", undefined, "sp-transfer-names");
+      names.setAttribute("aria-label", transfer.from + " le paga a " + transfer.to);
+      names.append(element("b", transfer.from), element("span", " → ", "sp-transfer-arrow"), element("b", transfer.to));
+      row.append(names, element("strong", money(transfer.cents), "sp-transfer-amount"));
+      list.append(row);
+    }
+    section.append(list);
     return section;
   }
-  function downloadButton(report) {
-    const button = element("button", "Exportar PDF", "button blue split-report-export");
-    button.type = "button";
-    button.addEventListener("click", () => download(report));
-    return button;
+  function participantSection(people, combine = false) {
+    const section = element("section", undefined, "sp-result-section");
+    section.append(element("h3", combine ? "Saldos por persona" : "Detalle por participante"));
+    for (const p of people) {
+      const row = element(combine ? "div" : "details", undefined, "sp-person-card");
+      const top = element(combine ? "div" : "summary", undefined, "sp-person-top");
+      top.append(element("strong", p.name), balancePill(p.balance));
+      row.append(top);
+      if (!combine) {
+        const content = element("div", undefined, "sp-person-detail");
+        content.append(element("p", "Pagó " + money(p.paid)));
+        if (p.expenses.length) {
+          const list = element("ul", undefined, "sp-money-list");
+          for (const expense of p.expenses) {
+            const li = element("li");
+            li.append(element("span", expense.name), element("b", money(expense.cents)));
+            list.append(li);
+          }
+          content.append(list);
+        } else {
+          content.append(element("p", "Sin gastos.", "sp-muted"));
+        }
+        row.append(content);
+      }
+      section.append(row);
+    }
+    return section;
+  }
+  function accountDetails(entry, i) {
+    const card = element("details", undefined, "sp-account-card");
+    const top = element("summary", undefined, "sp-account-top");
+    const label = element("span");
+    label.append(element("span", "CUENTA " + String(i + 1).padStart(2,"0"), "sp-eyebrow"), element("strong", entry.name));
+    if (entry.date) label.append(element("span", entry.date, "sp-muted"));
+    top.append(label, element("b", money(entry.total)));
+    const body = element("div", undefined, "sp-account-detail");
+    body.append(element("p", "Promedio por persona: " + money(entry.average), "sp-muted"));
+    body.append(transferSection(entry.payments), participantSection(entry.people));
+    card.append(top, body);
+    return card;
   }
   function show(report) {
-    const content = element("div", undefined, "container-detail split-report");
-    content.append(element("h2", report.title), downloadButton(report));
+    const content = element("div", undefined, "sp-result");
+    const hero = element("section", undefined, "sp-hero");
+    const total = element("strong", money(report.total), "sp-hero-amount");
+    hero.append(element("p", "Total gastado", "sp-hero-label"), total);
     if (report.combined) {
-      content.append(element("p", report.entries.length + (report.entries.length === 1 ? " cuenta seleccionada" : " cuentas seleccionadas")));
-      content.append(element("p", "Total gastado: " + money(report.total), "split-report-total"));
-      content.append(element("h3", "Transferencias del total"));
-      content.append(list(report.payments.map(transferText), "No hay transferencias pendientes."));
-      content.append(element("h3", "Saldo por participante"));
-      content.append(list(report.people.map(p => p.name + " · " + balanceText(p.balance)), ""));
-      content.append(element("h3", "Cuentas incluidas"));
+      hero.append(element("p", report.entries.length + (report.entries.length === 1 ? " cuenta seleccionada" : " cuentas seleccionadas"), "sp-hero-meta"));
+    } else {
+      const entry = report.entries[0];
+      const parts = [entry.people.length + (entry.people.length === 1 ? " participante" : " participantes")];
+      if (entry.date) parts.push(entry.date);
+      hero.append(element("p", parts.join(" · "), "sp-hero-meta"));
+      hero.append(element("p", "Promedio por persona: " + money(entry.average), "sp-hero-meta"));
     }
-    report.entries.forEach(entry => content.append(renderAccount(entry, report.combined)));
-    alertify.alert().destroy();
-    alertify.alert().set({ startMaximized: true, transition: "fade", message: content, title: "Resultado" }).show();
+    content.append(hero, transferSection(report.payments));
+    if (report.combined) {
+      content.append(participantSection(report.people, true));
+      const included = element("section", undefined, "sp-result-section");
+      included.append(element("h3", "Cuentas incluidas"));
+      report.entries.forEach((entry, i) => included.append(accountDetails(entry, i)));
+      content.append(included);
+    } else {
+      content.append(participantSection(report.entries[0].people));
+    }
+    const close = SplitPanel.button("Cerrar", "sp-button sp-button-secondary");
+    const pdf = SplitPanel.button("Exportar PDF", "sp-button sp-button-primary");
+    pdf.addEventListener("click", () => download(report));
+    const panel = SplitPanel.open({
+      label: "RESULTADO",
+      title: report.combined ? "Resumen de cuentas" : report.title === "Cuenta sin nombre" ? "Resumen de la cuenta" : report.title,
+      content, actions: [close, pdf], kind: "sp-result-sheet"
+    });
+    close.addEventListener("click", () => panel.close());
   }
 
   function makePdf(report) {
-    const doc = new window.jspdf.jsPDF({ orientation: "portrait", unit: "mm", format: "a5", compress: true });
-    const width = doc.internal.pageSize.getWidth();
-    const height = doc.internal.pageSize.getHeight();
-    const margin = 12;
-    const bottom = height - 17;
-    let y = 16;
-    const clean = value => String(value).replace(/[\r\n\t]+/g, " ").replace(/[\u0000-\u001F\u007F]/g, "");
-    const space = mm => { y += mm; };
-    function page() {
-      doc.addPage();
-      y = 16;
+    const doc = new window.jspdf.jsPDF({ orientation: "portrait", unit: "mm", format: "a5", compress: true, putOnlyUsedFonts: true });
+    let family = "helvetica";
+    if (typeof SplitPdfFonts !== "undefined") {
+      doc.addFileToVFS("SplitReportSans-Regular.ttf", SplitPdfFonts.regular);
+      doc.addFileToVFS("SplitReportSans-Bold.ttf", SplitPdfFonts.bold);
+      doc.addFont("SplitReportSans-Regular.ttf", "SplitReportSans", "normal");
+      doc.addFont("SplitReportSans-Bold.ttf", "SplitReportSans", "bold");
+      family = "SplitReportSans";
     }
-    function write(value, { size = 12, bold = false, color = "#263547", indent = 0, keep = 0 } = {}) {
-      const lh = size * 0.46;
-      const style = bold ? "bold" : "normal";
-      doc.setFont("helvetica", style);
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const L = 10;
+    const CW = W - 2 * L;
+    const B = H - 17;
+    const palette = {
+      ink: "#211633", muted: "#574d62", purple: "#6741b9", dark: "#332259", violet: "#7953d5",
+      paper: "#f5f1fa", border: "#e4dcec", white: "#ffffff", green: "#236448", warm: "#82502c"
+    };
+    const safe = s => String(s).normalize("NFC").replace(/[\u0000-\u001f\u007f]+/g, " ");
+    const tone = cents => cents < 0 ? palette.green : cents > 0 ? palette.warm : palette.muted;
+    let y = 0;
+    let pageContext = "";
+
+    function style(size = 11, bold = false, fill = palette.ink) {
+      doc.setFont(family, bold ? "bold" : "normal");
       doc.setFontSize(size);
-      doc.setTextColor(color);
-      const lines = doc.splitTextToSize(clean(value), width - margin * 2 - indent);
-      if (y + Math.min(lines.length, 2) * lh + keep > bottom) page();
-      lines.forEach(line => {
-        if (y + lh > bottom) page();
-        doc.text(line, margin + indent, y);
-        y += lh;
+      doc.setTextColor(fill);
+    }
+    function shape(x, top, w, h, color, radius = 0) {
+      doc.setFillColor(color);
+      if (radius) doc.roundedRect(x, top, w, h, radius, radius, "F");
+      else doc.rect(x, top, w, h, "F");
+    }
+    function line(x1, y1, x2, y2, color = palette.border) {
+      doc.setDrawColor(color);
+      doc.setLineWidth(.23);
+      doc.line(x1, y1, x2, y2);
+    }
+    function wrapped(value, width, size, bold) {
+      style(size, bold);
+      return doc.splitTextToSize(safe(value), width);
+    }
+    function textAt(value, x, baseline, options = {}) {
+      style(options.size, options.bold, options.color);
+      doc.text(typeof value === "string" ? safe(value) : value, x, baseline, options.align ? { align: options.align } : {});
+    }
+    function startPage({ add = false, continuation = false } = {}) {
+      if (add) doc.addPage();
+      shape(0, 0, W, 2.4, palette.violet);
+      textAt("SPLIT OR DIE", L, 10.7, { bold: true, size: 10, color: palette.dark });
+      textAt("RESUMEN DE GASTOS", W - L, 10.7, { bold: true, size: 8, color: palette.muted, align: "right" });
+      line(L, 14, W - L, 14);
+      y = 19;
+      if (continuation) {
+        const first = wrapped(pageContext + " · continuación", CW - 10, 10, true)[0];
+        shape(L, y, CW, 9, palette.paper, 2);
+        textAt(first, L + 4, y + 5.8, { size: 10, bold: true, color: palette.dark });
+        y += 14;
+      }
+    }
+    function ensure(h) {
+      if (y + h > B) startPage({ add: true, continuation: true });
+    }
+    function hero(kicker, title, amount, subtitle, compact = false) {
+      const titleSize = title.length > 54 ? 17 : compact ? 20 : 23;
+      const titleLines = wrapped(title, CW - 14, titleSize, true);
+      const visible = titleLines.slice(0, 4);
+      if (titleLines.length > visible.length) visible[visible.length - 1] += "…";
+      const lead = titleSize * .42;
+      const height = (compact ? 35 : 44) + (visible.length - 1) * lead;
+      shape(L, y, CW, height, palette.dark, 3.5);
+      shape(L + 7, y + (compact ? 4.5 : 7), 10, 1.2, "#bb9cff", .6);
+      textAt(kicker, L + 7, y + (compact ? 10 : 14), { size: 9, bold: true, color: "#e0cef9" });
+      visible.forEach((t, i) => textAt(t, L + 7, y + (compact ? 17.5 : 23) + i * lead,
+        { size: titleSize, bold: true, color: palette.white }));
+      const amountSize = money(amount).length > 18 ? 18 : compact ? 21 : 26;
+      textAt(money(amount), L + 7, y + height - (compact ? 5.5 : 7), { size: amountSize, bold: true, color: palette.white });
+      y += height + 4;
+      textAt(subtitle, L, y + 3, { size: 10, color: palette.muted });
+      y += 8;
+      if (titleLines.length > visible.length) drawRow(title, "", { tint: true });
+    }
+    function metrics(leftLabel, leftValue, rightLabel, rightValue) {
+      const gap = 3;
+      const width = (CW - gap) / 2;
+      ensure(15);
+      [[L,leftLabel,leftValue],[L+width+gap,rightLabel,rightValue]].forEach(([x,label,value]) => {
+        shape(x, y, width, 13, palette.paper, 2);
+        textAt(label, x + 4, y + 5, { size: 8.5, bold: true, color: palette.purple });
+        const valueSize = String(value).length > 19 ? 8.8 : 11.5;
+        textAt(value, x + 4, y + 10.5, { size: valueSize, bold: true });
+      });
+      y += 15;
+    }
+    function section(index, title) {
+      ensure(24);
+      y += 1.7;
+      shape(L, y, 8.5, 6.4, palette.purple, 1.4);
+      textAt(index, L + 4.25, y + 4.45, { size: 8, bold: true, color: palette.white, align: "center" });
+      textAt(title, L + 12, y + 4.9, { size: 13.2, bold: true });
+      y += 8.7;
+    }
+    function drawRow(label, amount, options = {}) {
+      const pad = 3.4;
+      const x = L + pad + (options.indent || 0);
+      const size = options.size || 11;
+      style(size, true);
+      const rightWidth = amount ? doc.getTextWidth(safe(amount)) + 5 : 0;
+      const pieces = wrapped(label, Math.max(42, CW - (x - L) - pad - rightWidth), size, options.bold);
+      let offset = 0;
+      const lh = 4.4;
+      do {
+        ensure(8);
+        const count = Math.max(1, Math.min(pieces.length - offset, Math.floor((B - y - 3.3) / lh)));
+        const h = count * lh + 2.9;
+        if (options.tint || options.strong) shape(L, y, CW, h, options.strong ? "#eee6f9" : palette.paper, 1.5);
+        else line(L, y + h - .3, W - L, y + h - .3);
+        pieces.slice(offset, offset + count).forEach((t, i) => textAt(t, x, y + 4.8 + i * lh,
+          { size, bold: options.bold, color: options.labelColor }));
+        if (!offset && amount) textAt(amount, W - L - pad, y + 4.8,
+          { size, bold: true, color: options.amountColor || palette.dark, align: "right" });
+        y += h + .6;
+        offset += count;
+      } while (offset < pieces.length);
+    }
+    function drawTransfers(payments) {
+      if (!payments.length) {
+        drawRow("No hay transferencias pendientes.", "", { tint: true, labelColor: palette.green });
+        return;
+      }
+      payments.forEach((p, i) => drawRow(p.from + " paga a " + p.to, money(p.cents), { tint: i % 2 === 0, bold: true }));
+    }
+    function drawPeople(people) {
+      people.forEach(p => {
+        // Keep a participant header with its first detail, including at page boundaries.
+        ensure(p.expenses.length ? 23 : 8);
+        const status = balanceLabel(p.balance) + (p.balance ? " " + money(Math.abs(p.balance)) : "");
+        drawRow(p.name + (p.expenses.length ? "" : " · sin gastos"), status,
+          { bold: true, strong: true, amountColor: tone(p.balance) });
+        if (p.expenses.length) {
+          drawRow("Pagó", money(p.paid), { indent: 3, size: 10 });
+          p.expenses.forEach(expense => drawRow(expense.name, money(expense.cents), { indent: 3, size: 10 }));
+          y += 1.2;
+        }
       });
     }
-    const heading = (value, size = 13) => {
-      space(3);
-      write(value, { size, bold: true, color: "#303584", keep: 6 });
-    };
-    const paymentLines = entries => {
-      (entries.length ? entries.map(transferText) : ["No hay transferencias pendientes."]).forEach(line => write(line));
-    };
-    doc.setProperties({ title: clean(report.title), subject: "Resumen de gastos", creator: "Split Or Die" });
-    write("SPLIT OR DIE", { size: 11, bold: true, color: "#303584" });
-    space(4);
-    write(report.title, { size: 19, bold: true, keep: 6 });
-    space(3);
+    function renderAccount(entry, index) {
+      pageContext = entry.name;
+      if (report.combined) startPage({ add: true });
+      hero(index === null ? "CUENTA INDIVIDUAL" : "CUENTA " + String(index + 1).padStart(2, "0"),
+        entry.name, entry.total, "Total gastado" + (entry.date ? "  ·  " + entry.date : ""), report.combined);
+      metrics("PROMEDIO POR PERSONA", money(entry.average), "PARTICIPANTES", String(entry.people.length));
+      section("01", "Transferencias de la cuenta");
+      drawTransfers(entry.payments);
+      section("02", "Detalle por participante");
+      drawPeople(entry.people);
+    }
+
+    doc.setProperties({ title: safe(report.title), subject: "Resumen de gastos", creator: "Split Or Die" });
+    doc.setDisplayMode("fullwidth");
+    startPage();
     if (report.combined) {
-      write(report.entries.length + (report.entries.length === 1 ? " cuenta seleccionada" : " cuentas seleccionadas"));
-      write("Total gastado: " + money(report.total), { size: 14, bold: true });
-      heading("Transferencias del total");
-      paymentLines(report.payments);
-      heading("Saldo por participante");
-      report.people.forEach(p => write(p.name + " - " + balanceText(p.balance)));
-      heading("Cuentas incluidas", 15);
+      pageContext = "Resumen general";
+      hero("REPARTO COMBINADO", "Resumen de cuentas", report.total, "Total gastado en las cuentas seleccionadas");
+      metrics("CUENTAS SELECCIONADAS", String(report.entries.length), "PERSONAS EN EL REPARTO", String(report.people.length));
+      section("01", "Transferencias del total");
+      drawTransfers(report.payments);
+      section("02", "Saldos por persona");
+      report.people.forEach((p, i) => drawRow(p.name,
+        balanceLabel(p.balance) + (p.balance ? " " + money(Math.abs(p.balance)) : ""),
+        { tint: i % 2 === 0, amountColor: tone(p.balance) }));
+      report.entries.forEach(renderAccount);
+    } else {
+      renderAccount(report.entries[0], null);
     }
-    report.entries.forEach(e => {
-      if (report.combined) heading(e.name, 15);
-      if (e.date) write("Fecha: " + e.date);
-      write("Total gastado: " + money(e.total), { bold: true });
-      write("Promedio por participante: " + money(e.average));
-      heading("Pasos para saldar la cuenta");
-      paymentLines(e.payments);
-      heading("Detalle por participante");
-      e.people.forEach(p => {
-        space(2);
-        write(p.name + " - " + balanceText(p.balance), { bold: true, keep: 6 });
-        write("Pagó: " + money(p.paid), { indent: 3 });
-        if (!p.expenses.length) write("Sin gastos.", { indent: 3 });
-        p.expenses.forEach(e => write(e.name + " - " + money(e.cents), { indent: 3 }));
-      });
-      space(4);
-    });
     const pages = doc.getNumberOfPages();
     for (let i = 1; i <= pages; i++) {
       doc.setPage(i);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.setTextColor("#536379");
-      doc.text("Split Or Die  ·  " + i + " / " + pages, width - margin, height - 8, { align: "right" });
+      line(L, H - 13, W - L, H - 13);
+      textAt("SPLIT OR DIE  /  REPARTO DE GASTOS", L, H - 7.5, { size: 8, bold: true, color: palette.muted });
+      textAt(String(i) + " / " + pages, W - L, H - 7.5, { size: 9, bold: true, color: palette.purple, align: "right" });
     }
     return doc;
   }
+
   function download(report) {
     try {
-      const filename = (report.combined ? "split-or-die-total" : report.title)
+      const filename = (report.combined ? "split-or-die-total" : report.title === "Cuenta sin nombre" ? "split-or-die-cuenta" : report.title)
         .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/gi, "-")
         .replace(/^-+|-+$/g, "").toLowerCase().slice(0, 60) || "split-or-die-cuenta";
       makePdf(report).save(filename + ".pdf");

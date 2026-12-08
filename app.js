@@ -10,267 +10,22 @@ let participantesCargados = [];
 -----------------------------------------------------  FUNCIONES
 */
 
-//Validar precio ingresado en input de precios
-const validatePrice = (input) => {
-  const inputValue = input.value;
-
-  const parsedValue = parseFloat(inputValue);
-
-  if (inputValue != "" && isNaN(parsedValue)) {
-    input.value = "";
-    alert("Ingrese un número válido");
-  }
-};
-
-const validatePrice2 = (precio) => {
-  try {
-    precio = parseFloat(precio.replace("$", ""));
-    if (isNaN(precio)) return null;
-    else return precio;
-  } catch (err) {
-    console.log(err);
-    return null;
-  }
-};
-
-//Agregar un nuevo participante
-const addTemplate = () => {
-  alertaEst(
-    "Ingresar participante",
-    `<div class="template container-customer" style="margin:auto"> 
-    <div class="user-select">
-      <label style="font-weight:bolder">Nombre:</label>
-      <input class="customer" id="participanteElegido" type="text" placeholder="Elegir participante" onclick="cargarParticipantes()" readonly><button class="button blue user-add" onclick="cargarParticipantes()"><i class="fa-solid fa-user-plus"></i></button>
-    </div>
-    <button class="button add w-100" onclick="AddGasto(this)">
-      Agregar gasto
-      <i class="fa-solid fa-money-bill-1-wave"></i>
-    </button>
-  </div>`,
-    (evt) => {
-      let texto = evt.button.text;
-      let inputParticipante = document.querySelector("#participanteElegido");
-      let nombre = inputParticipante.value;
-      if (nombre === null || nombre.length < 1) {
-          generarAlerta("No se selecciono un participante valido.");
-      } else {
-          cargarParticipanteDeModal();
-          generarHTMLdesdeArray();
-          cartelExito("Participante agregado con exitó");
-      }
+const abrirEditorParticipante = (nombreOriginal) => {
+  const actual = participantesCargados.find(p => p.name === nombreOriginal);
+  SplitParticipant.edit(actual, participante => {
+    if (participantesCargados.some(p => p.name === participante.name && p !== actual)) return false;
+    if (actual) {
+      participantesCargados = participantesCargados.map(p => p === actual ? participante : p);
+    } else {
+      participantesCargados.push(participante);
     }
-  );
-};
-
-/*Agregar nuevo participantes al array que esta cargado*/
-const agregarParticipante = () => {
-  alertify.prompt(
-    "Cargar participante",
-    "Nombre..",
-    "",
-    (evt, value) => {
-      if (value !== null && value.length > 0) {
-        Storage_agregarUsuario(value);
-        cargarParticipantes();
-      }
-    },
-    null
-  );
-};
-
-//Cargar participantes y sus gastos en el array global de participantes
-const cargarParticipanteDeModal = () => {
-
-  //divsConParticipantes
-  const template = document.querySelector(".template");
-
-  const customerName = template.querySelector(".customer").value;
-  const productContainers = template.querySelectorAll(".product-container");
-
-  let participante = new Participante(customerName);
-
-  productContainers.forEach((product) => {
-    // Obtener el contenido del input con la clase "product"
-    const productName = product.querySelector(".product").value;
-    // Obtener el contenido del input con la clase "price"
-    let productPrice = product.querySelector(".price").value;
-
-    if (!isNaN(parseFloat(productPrice))) {
-      productPrice = parseFloat(productPrice);
-      const gasto = new Gasto(productName, productPrice);
-      participante.agregarGasto(gasto);
-    }
+    generarHTMLdesdeArray();
+    cartelExito(actual ? "Participante actualizado" : "Participante agregado");
+    return true;
   });
-
-  //si ya existe el participante lo pisa
-  participantesCargados = participantesCargados.filter(participante => participante.name !== customerName);
-
-  participantesCargados.push(participante);
 };
 
-//Carga los participantes que estan en el storage, tambien permite agregar nuevos participantes
-const cargarParticipantes = () => {
-  const divUsuarios = document.createElement("div");
-  divUsuarios.classList.add("contenedor-usuarios");
-  let usuarios = Storage_buscarUsuarios();
-  divUsuarios.innerHTML = `
-  <ul>
-    <li style="display:flex; justify-content:center;"><button class="button add" onclick="agregarParticipante()" > Agregar participante <i class="fa-solid fa-user-plus"></i></button></li>
-    ${
-      usuarios.length < 1
-        ? ``
-        : usuarios
-            .map((usuario) => {
-              return `<li class="usuario" onclick="participanteSeleccionado(this,'${usuario}')"><label class="usuario_nombre">${usuario}</label><button class="button red user-deleted" onclick="eliminarParticipante(event,'${usuario}')"><i class="fa-solid fa-trash"></i></button></li>`;
-            })
-            .join("")
-    }
-  </ul>
-  `;
-
-  if (!alertify.participantes) {
-    //construir nueva alerta para evitar que comparta referencia con la anterior..
-    alertify.dialog("participantes", function factory() {
-      return {
-        main: function (message) {
-          this.message = message;
-          this.label = "Seleccionar";
-        },
-        setup: function () {
-          return {
-            // buttons: [
-            //   {
-            //     // className: "ajs-button ajs-ok",
-            //     // text: "Ok",
-            //     key: 27 /*Esc*/
-            //   },
-            // ],
-            focus: { element: 0 },
-          };
-        },
-        prepare: function () {
-          this.setContent(this.message);
-        },
-      };
-    });
-
-    alertify.participantes(divUsuarios);
-    alertify.participantes().set({ startMaximized: false });
-    alertify.participantes().elements.header.innerHTML =
-      "Seleccionar participante";
-  } else {
-    alertify.participantes().message.innerHTML = divUsuarios.innerHTML;
-    alertify.participantes().showModal();
-  }
-};
-
-//Agregar un input exta para ingresar nuevo gasto en un participante
-const AddGasto = (but) => {
-  alertify.prompt(
-    "Ingresar gasto",
-    "Nombre del gasto",
-    "",
-    (evt, nombre) => {
-      if (nombre !== null && nombre.length > 0) {
-        // alertify.prompt().close();
-        alertify.prompt(
-          "Ingresar gasto",
-          "Precio",
-          "$",
-          (evt, precio) => {
-            let precioParseado = validatePrice2(precio);
-            if (
-              precio !== null &&
-              precio.length > 0 &&
-              precioParseado !== null
-            ) {
-              //#region  agregar gasto
-              const template = but.parentElement;
-              const div = document.createElement("div");
-              div.classList.add("product-container");
-              div.innerHTML = `
-                <label class="guion descripcion"></label>
-                <input class="product" type="text" placeholder="Producto.." value='${nombre}' >
-                <div class="price-container">
-                  <input readonly value="$" class="simbolo">
-                  <input class="price" type="text" placeholder="100.." value='${precioParseado}' onchange="validatePrice(this)" oninput="validatePrice(this)">
-                  <button class="button red gasto_deleted" onclick="eliminarGasto(this)"><i class="fa-solid fa-trash"></i></button>
-                </div>
-              `;
-              template.insertBefore(div, but);
-              //#endregion
-            } else {
-              generarAlerta("El gasto ingresado no es un numero valido");
-              //se vuelve a abrir para volver a intentar, como una recursividad hasta que el numero sea valido o se cancele el ingreso
-              setTimeout(() => {
-                if (!alertify.prompt().isOpen()) alertify.prompt().show();
-              }, 200);
-            }
-          },
-          () => {
-            return;
-          }
-        );
-
-        //el primer evento de prompt cierra al segundo, se genera el timeout para que se abra nuevamente
-        setTimeout(() => {
-          if (!alertify.prompt().isOpen()) alertify.prompt().show();
-        }, 200);
-      }
-    },
-    () => {
-      return;
-    }
-  );
-};
-
-const eliminarGasto = (btnElement) => {
-  // Obtén el elemento padre 'product-container'
-  const productContainer = btnElement.closest(".product-container");
-
-  // Si se encontró el 'product-container', elimínalo
-  if (productContainer) {
-    productContainer.remove();
-  } else {
-    console.error("No se pudo encontrar el contenedor del producto");
-  }
-};
-
-const participanteSeleccionado = (elemento, participante) => {
-  // Quita la clase de todos los elementos antes de agregarla al seleccionado
-  const elementosLi = document.querySelectorAll("ul li.usuario");
-  if (elementosLi !== null && elementosLi.length > 0)
-    elementosLi.forEach((li) => li.classList.remove("usuario_selected"));
-
-  // Agrega la clase al elemento seleccionado
-  elemento.classList.add("usuario_selected");
-
-  const participanteElegido = document.querySelector("#participanteElegido");
-  participanteElegido.value = participante;
-  alertify.participantes().close();
-};
-
-const eliminarParticipante = (event, participante) => {
-  event.stopPropagation();
-  alertify.confirm(
-    "Eliminar participante",
-    "Presiona Ok para eliminar a " + participante + ".",
-    () => {
-      Storage_eliminarUsuario(participante);
-      cargarParticipantes();
-    },
-    () => {
-      return;
-    }
-  );
-};
-
-//Eliminar a un participante
-const deleteTemplate = (button) => {
-  const template = button.parentNode;
-  const container = document.getElementById("container");
-  container.removeChild(template);
-};
+const addTemplate = () => abrirEditorParticipante();
 
 //mostrar cartel de confirmacion para limpiar tablero
 const limpiarTablero = () => {
@@ -388,101 +143,19 @@ const cargarCodigo = (code) => {
   }
 };
 
-//generar estructura html con participantes desde array de participantes con gastos
 const generarHTMLdesdeArray = () => {
-  const container = document.getElementById("container-participantes");
-  container.innerHTML = "";
-  if(participantesCargados.length > 0){
-    const listaSeccionAcordion = participantesCargados.map((participante) => {
-      let listaPagos = [];
-      let gasto = 0;
-      if(participante.gas && participante.gas.length > 0){ 
-        //generar lista de pagos con productos
-        listaPagos = participante.gas.map( (gasto) =>  `${gasto.id} - $${gasto.precio}` );
-        //generar el gasto total
-        gasto = participante.gas.reduce((acumulador, gasto) => acumulador + gasto.precio, 0);
-      }
-
-      //generar acordion 
-      let seccionAcordion = new SeccionAcordion(`${participante.name} - $${gasto}`, listaPagos);
-      return seccionAcordion;
-    });
-
-    let acordion = new Acordion(listaSeccionAcordion);
-    let acordionContainer = acordion.generarAcordion();
-
-    const button = document.createElement("button");
-    button.classList.add("button");
-    button.classList.add("desplega-detalle");
-    button.classList.add("blue");
-    button.innerHTML = "Desplegar detalle <i class='fa-solid fa-list'></i>";
-    button.addEventListener("click", () => mostrarDetalle());
-    container.appendChild(button);  
-    container.appendChild(acordionContainer);  
-    setTimeout(() => mostrarDetalle(), 250);
-  }
+  const root = document.getElementById("container-participantes");
+  SplitParticipant.board(root, participantesCargados, {
+    onEdit: abrirEditorParticipante,
+    onRemove: nombre => {
+      const message = SplitPanel.el("p", "¿Querés quitar a " + nombre + " de esta cuenta?");
+      alertify.confirm("Quitar participante", message, () => {
+        participantesCargados = participantesCargados.filter(p => p.name !== nombre);
+        generarHTMLdesdeArray();
+      }, () => {});
+    }
+  });
 };
-
-const eliminarParticipanteCargado = (event, nombre) =>{
-  event.preventDefault(); 
-  event.stopPropagation();
-  alertify.confirm(
-    "Eliminar participante",
-    `Presionar Ok para eliminar a ${nombre}`,
-    () => {
-      participantesCargados = participantesCargados.filter((participante) => participante.name !== nombre)
-      generarHTMLdesdeArray();
-    },
-    () => {
-      return;
-    }
-  );
-}
-
-const editParticipante = (event, nombre) => {
-  event.preventDefault(); 
-  event.stopPropagation(); 
-  alertaEst(
-    "Ingresar participante",
-    `<div class="template container-customer" style="margin:auto"> 
-    <div class="user-select">
-      <label style="font-weight:bolder">Nombre:</label>
-      <input class="customer" value="${nombre}" id="participanteElegido" type="text" placeholder="Elegir participante" onclick="cargarParticipantes()" readonly><button class="button blue user-add" onclick="cargarParticipantes()"><i class="fa-solid fa-user-plus"></i></button>
-    </div>
-    ${participantesCargados.find((participante) => participante.name == nombre) ? 
-      participantesCargados.find((participante) => participante.name == nombre).gas.length > 0 ?
-      participantesCargados.find((participante) => participante.name == nombre).gas.map( (gasto) => 
-      `
-      <div class="product-container">
-      <label class="guion descripcion"></label>
-                <input class="product" type="text" placeholder="Producto.." value='${gasto.id}' >
-                <div class="price-container">
-                  <input readonly value="$" class="simbolo">
-                  <input class="price" type="text" placeholder="100.." value='${gasto.precio}' onchange="validatePrice(this)" oninput="validatePrice(this)">
-                  <button class="button red gasto_deleted" onclick="eliminarGasto(this)"><i class="fa-solid fa-trash"></i></button>
-                </div>
-      </div>`).join("") 
-   : ""
-   : ""}
-    <button class="button add w-100" onclick="AddGasto(this)">
-      Agregar gasto
-      <i class="fa-solid fa-money-bill-1-wave"></i>
-    </button>
-  </div>`,
-    (evt) => {
-      let texto = evt.button.text;
-      let inputParticipante = document.querySelector("#participanteElegido");
-      let nombre = inputParticipante.value;
-      if (nombre === null || nombre.length < 1) {
-          generarAlerta("No se selecciono un participante valido.");
-      } else {
-          cargarParticipanteDeModal();
-          generarHTMLdesdeArray();
-          cartelExito("Participante agregado con exitó");
-      }
-    }
-  );
-}
 
 //compartir por whatsapp el tablero cargado por el usuario
 const compartirPorWhatsapp = () => {
@@ -605,8 +278,10 @@ const MostrarInfo = () => {
 //guardar calculo en storage
 const guardarCalculo = () => {
   try {
-    if (!participantesValidos())
-      generarAlerta("No hay participantes cargados para guardar..");
+    if (!participantesValidos()) {
+      generarAlerta("Agregá al menos un participante para guardar la cuenta.");
+      return;
+    }
 
     let nombre = document.querySelector("#cuenta-nombre").value;
     let fecha = document.querySelector("#cuenta-fecha").value;

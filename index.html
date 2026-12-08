@@ -2,13 +2,13 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <title>Split Or Die</title>
   <link rel="icon" href="./assets/dollars.svg" type="image/x-icon">
   <link rel="stylesheet" href="./css/alertify/alertify.min.css" />
   <link rel="stylesheet" href="./css/alertify/themes/default.min.css" />
   <link rel="stylesheet" type="text/css" href="./css/style.css" />
-  <link rel="stylesheet" href="./css/responsive-reports.css" />
+  <link rel="stylesheet" href="./css/responsive-reports.css?v=2" />
 </head>
 <body>
   <header class="main-header">
@@ -48,7 +48,7 @@
     </div>
   </section>
   <section class="container-button">
-    <button class="button blue button-main " onclick="addTemplate()">
+    <button class="button blue button-main sp-add-participant" onclick="addTemplate()">
       Agregar participante
       <i class="fa-regular fa-user"></i>
     </button>
@@ -82,11 +82,13 @@
   <script src="./scripts/models/Participante.js"></script>
   <script src="./scripts/models/GastosCompartidos.js"></script>
   <script src="https://kit.fontawesome.com/fdea26cb37.js" crossorigin="anonymous"></script>
-  <script src="./scripts/code/funcionesComunes.js"></script>
+  <script src="./scripts/code/funcionesComunes.js?v=2"></script>
   <script src="./scripts/code/storage.js"></script>
   <script src="./scripts/vendor/jspdf-4.2.1.umd.min.js"></script>
-  <script src="./scripts/code/reportes.js"></script>
-  <script src="./scripts/models/Acordion.js"></script>
-  <script src="app.js"></script>
+  <script src="./scripts/vendor/split-report-fonts.js"></script>
+  <script src="./scripts/code/paneles.js?v=2"></script>
+  <script src="./scripts/code/reportes.js?v=2"></script>
+  <script src="./scripts/code/participantes-ui.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
